@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TMS Executive Pricing, Bulk Adjuster & ANTT Matrix</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tailwind Configuration for Custom Theme -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0f7ff',
+              100: '#e0effe',
+              500: '#0284c7',
+              600: '#0369a1',
+              700: '#075985'
+            },
+            surface: {
+              base: '#090d16',
+              card: '#0f172a',
+              cardHover: '#131d35',
+              border: '#1e293b',
+              borderLight: '#334155'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+  <!-- SheetJS CDN para Exportar Excel com Múltiplas Abas -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+    
+    .glow-bg {
+      position: fixed;
+      top: -100px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 900px;
+      height: 400px;
+      background: radial-gradient(circle, rgba(14, 165, 233, 0.09) 0%, rgba(99, 102, 241, 0.03) 50%, rgba(0,0,0,0) 80%);
+      pointer-events: none;
+      z-index: 0;
+    }
+  </style>
+</head>
+<body class="bg-surface-base text-slate-100 min-h-screen font-sans selection:bg-sky-500/20 selection:text-sky-300 relative">
+
+  <div class="glow-bg"></div>
+
+  <!-- Header Executivo -->
+  <header class="border-b border-surface-border bg-surface-base/80 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap justify-between items-center gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-sky-600/20 ring-1 ring-white/10">
+          <i class="fa-solid fa-cube text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+              TMS Route Master <span class="text-[10px] px-2 py-0.5 rounded-md font-mono font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20">v3.0 ENTERPRISE</span>
+            </h1>
+          </div>
+          <p class="text-xs text-slate-400">Inteligência Tarifária ANTT | Reajuste em Massa & Auditoria Histórica</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button onclick="openHistoryModal()" class="inline-flex items-center gap-2 bg-surface-card hover:bg-surface-border text-slate-300 hover:text-white border border-surface-border text-xs font-semibold px-3.5 py-2.5 rounded-xl transition active:scale-95">
+          <i class="fa-solid fa-clock-rotate-left text-amber-400"></i> Histórico (<span id="btnHistoryCount">0</span>)
+        </button>
+        <button onclick="exportToExcel()" class="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition duration-200 shadow-lg shadow-emerald-950 ring-1 ring-emerald-400/20 active:scale-95">
+          <i class="fa-solid fa-file-excel text-emerald-200"></i> Exportar Diretoria
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6 relative z-10">
+
+    <!-- KPI Dashboard Executivo -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      
+      <!-- Card: Total Rotas -->
+      <div class="bg-surface-card/70 backdrop-blur-sm border border-surface-border p-5 rounded-2xl relative overflow-hidden group hover:border-surface-borderLight transition-all">
+        <div class="flex justify-between items-center">
+          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Malha Operacional</span>
+          <span class="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20 flex items-center justify-center text-xs">
+            <i class="fa-solid fa-route"></i>
+          </span>
+        </div>
+        <div class="mt-3">
+          <div class="text-3xl font-extrabold font-mono tracking-tight text-white" id="kpiTotalRotas">0</div>
+          <div class="flex items-center gap-1.5 mt-1">
+            <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span class="text-[11px] text-slate-400 font-medium" id="kpiComplianceCount">0 conformes ANTT</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card: Despesa Total Praticada -->
+      <div class="bg-surface-card/70 backdrop-blur-sm border border-surface-border p-5 rounded-2xl relative overflow-hidden group hover:border-surface-borderLight transition-all">
+        <div class="flex justify-between items-center">
+          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Despesa Total (Pago)</span>
+          <span class="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center justify-center text-xs">
+            <i class="fa-solid fa-wallet"></i>
+          </span>
+        </div>
+        <div class="mt-3">
+          <div class="text-2xl lg:text-3xl font-extrabold font-mono tracking-tight text-rose-400" id="kpiDespesa">R$ 0,00</div>
+          <p class="text-[11px] text-slate-400 font-mono mt-1" id="kpiPisoRef">Piso ANTT: R$ 0,00</p>
+        </div>
+      </div>
+
+      <!-- Card: Receita Total Cobrada -->
+      <div class="bg-surface-card/70 backdrop-blur-sm border border-surface-border p-5 rounded-2xl relative overflow-hidden group hover:border-surface-borderLight transition-all">
+        <div class="flex justify-between items-center">
+          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Receita Total (Cobrada)</span>
+          <span class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center text-xs">
+            <i class="fa-solid fa-arrow-trend-up"></i>
+          </span>
+        </div>
+        <div class="mt-3">
+          <div class="text-2xl lg:text-3xl font-extrabold font-mono tracking-tight text-emerald-400" id="kpiReceita">R$ 0,00</div>
+          <p class="text-[11px] text-slate-400 font-mono mt-1" id="kpiTargetRevenue">Meta 5%: R$ 0,00</p>
+        </div>
+      </div>
+
+      <!-- Card: Margem Consolidada -->
+      <div class="bg-surface-card/70 backdrop-blur-sm border border-surface-border p-5 rounded-2xl relative overflow-hidden group hover:border-surface-borderLight transition-all">
+        <div class="flex justify-between items-center">
+          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Margem & Lucro Real</span>
+          <span class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center text-xs">
+            <i class="fa-solid fa-chart-pie"></i>
+          </span>
+        </div>
+        <div class="mt-3">
+          <div class="flex items-baseline gap-2">
+            <span class="text-2xl lg:text-3xl font-extrabold font-mono" id="kpiMargem">0.00%</span>
+            <span class="text-xs font-semibold font-mono" id="kpiLucro">Lucro: R$ 0</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Alvo Corporativo: <strong class="text-slate-300">5.0% s/ Despesa</strong></p>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- NOVO MÓDULO: Reajuste Percentual em Massa (Bulk Pricing Engine) -->
+    <section class="bg-gradient-to-r from-surface-card via-slate-900 to-surface-card border border-surface-border rounded-2xl p-5 shadow-xl relative overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-surface-border/70">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-bolt text-amber-400"></i> Motor de Reajuste Percentual em Massa
+          </h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">Aplique correções inflacionárias, aumento de combustível ou repasse de frete em lote com histórico.</p>
+        </div>
+        
+        <div id="undoContainer" class="hidden">
+          <button onclick="undoLastAdjustment()" class="inline-flex items-center gap-1.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-semibold px-3 py-1.5 rounded-lg transition active:scale-95">
+            <i class="fa-solid fa-rotate-left"></i> Desfazer Último Reajuste
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-4 text-xs">
+        
+        <!-- Bloco 1: Reajuste de Despesas (Pago aos Motoristas/Terceiros) -->
+        <div class="bg-surface-base/60 border border-rose-500/20 p-4 rounded-xl space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-rose-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-arrow-down-wide-short"></i> Reajustar Despesas (Valor Pago)
+            </span>
+            <span class="text-[10px] text-slate-400 font-mono">Ex: +3.5% ou -2.0%</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-slate-400 text-[10px] mb-1">Percentual (%)</label>
+              <div class="relative">
+                <input type="number" id="bulkCostPercent" step="0.1" placeholder="Ex: 5" 
+                       class="w-full bg-surface-card border border-surface-border rounded-lg pl-3 pr-6 py-2 text-rose-300 font-mono font-bold focus:ring-1 focus:ring-rose-500 outline-none">
+                <span class="absolute right-2.5 top-2 text-slate-500 font-mono">%</span>
+              </div>
+            </div>
+            <div>
+              <label class="block text-slate-400 text-[10px] mb-1">Escopo de Aplicação</label>
+              <select id="bulkCostScope" class="w-full bg-surface-card border border-surface-border rounded-lg px-2.5 py-2 text-slate-200 focus:ring-1 focus:ring-rose-500 outline-none">
+                <option value="ALL">Todas as Rotas</option>
+                <option value="CURRENT_GROUP">Apenas Polo Ativo</option>
+                <option value="EXTREMA">Polo Extrema</option>
+                <option value="GUARULHOS">Polo Guarulhos</option>
+                <option value="MOGI">Polo Mogi das Cruzes</option>
+                <option value="MACEIO">Polo Maceió</option>
+              </select>
+            </div>
+            <div class="flex items-end">
+              <button onclick="applyBulkAdjustment('COST')" class="w-full bg-rose-600/90 hover:bg-rose-500 text-white font-semibold py-2 px-3 rounded-lg transition duration-150 shadow-md shadow-rose-950 flex items-center justify-center gap-1.5 active:scale-95">
+                <i class="fa-solid fa-check"></i> Aplicar em Pagos
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bloco 2: Reajuste de Receitas (Cobrado dos Clientes) -->
+        <div class="bg-surface-base/60 border border-emerald-500/20 p-4 rounded-xl space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-emerald-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-arrow-up-wide-short"></i> Reajustar Receitas (Valor Cobrado)
+            </span>
+            <span class="text-[10px] text-slate-400 font-mono">Ex: +5.0% repasse</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-slate-400 text-[10px] mb-1">Percentual (%)</label>
+              <div class="relative">
+                <input type="number" id="bulkRevenuePercent" step="0.1" placeholder="Ex: 5" 
+                       class="w-full bg-surface-card border border-surface-border rounded-lg pl-3 pr-6 py-2 text-emerald-300 font-mono font-bold focus:ring-1 focus:ring-emerald-500 outline-none">
+                <span class="absolute right-2.5 top-2 text-slate-500 font-mono">%</span>
+              </div>
+            </div>
+            <div>
+              <label class="block text-slate-400 text-[10px] mb-1">Escopo de Aplicação</label>
+              <select id="bulkRevenueScope" class="w-full bg-surface-card border border-surface-border rounded-lg px-2.5 py-2 text-slate-200 focus:ring-1 focus:ring-emerald-500 outline-none">
+                <option value="ALL">Todas as Rotas</option>
+                <option value="CURRENT_GROUP">Apenas Polo Ativo</option>
+                <option value="EXTREMA">Polo Extrema</option>
+                <option value="GUARULHOS">Polo Guarulhos</option>
+                <option value="MOGI">Polo Mogi das Cruzes</option>
+                <option value="MACEIO">Polo Maceió</option>
+              </select>
+            </div>
+            <div class="flex items-end">
+              <button onclick="applyBulkAdjustment('REVENUE')" class="w-full bg-emerald-600/90 hover:bg-emerald-500 text-white font-semibold py-2 px-3 rounded-lg transition duration-150 shadow-md shadow-emerald-950 flex items-center justify-center gap-1.5 active:scale-95">
+                <i class="fa-solid fa-check"></i> Aplicar em Receitas
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Formulário e Simulador Tarifário -->
+    <section class="bg-surface-card/90 backdrop-blur-sm border border-surface-border rounded-2xl shadow-2xl p-6 relative">
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-surface-border mb-6">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2.5" id="formTitle">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-500 animate-pulse"></span> Parametrização & Auditoria de Tarifas
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Cadastre ou ajuste rotas com auditoria automática da fórmula regulatória ANTT <span class="text-sky-400 font-mono font-medium">(KM × CCD) + CC</span>.</p>
+        </div>
+        
+        <div class="flex items-center gap-2 bg-surface-base/80 px-3.5 py-1.5 rounded-xl border border-surface-border text-xs">
+          <span class="text-slate-400 font-medium">Margem Meta Global:</span>
+          <input type="number" id="globalMargin" value="5" step="0.1" 
+                 class="w-14 bg-surface-card border border-surface-borderLight rounded-lg px-2 py-0.5 text-center text-white font-mono font-bold focus:outline-none focus:border-sky-500" 
+                 onchange="recalculateAll()">
+          <span class="text-slate-400 font-mono">%</span>
+        </div>
+      </div>
+
+      <form id="routeForm" onsubmit="handleSaveRoute(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+        
+        <input type="hidden" id="editingRouteId" value="">
+
+        <!-- Código da Rota -->
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label class="font-medium text-slate-300">Código Rota (Máx. 6 carac.) *</label>
+            <button type="button" onclick="generateSuggestedCode()" class="text-[11px] font-medium text-sky-400 hover:text-sky-300 transition flex items-center gap-1">
+              <i class="fa-solid fa-sparkles"></i> Sugerir
+            </button>
+          </div>
+          <input type="text" id="routeCode" maxlength="6" placeholder="Ex: EXTGRU" required 
+                 class="w-full bg-surface-base border border-surface-border rounded-xl px-3.5 py-2.5 text-white font-mono uppercase tracking-wider text-xs focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-none transition"
+                 oninput="this.value = this.value.toUpperCase(); checkCodeAvailability(this.value)">
+          <div id="codeFeedback" class="text-[10px] mt-1 hidden"></div>
+        </div>
+
+        <!-- Polo / Grupo de Origem -->
+        <div>
+          <label class="block font-medium text-slate-300 mb-1.5">Polo de Origem (Grupo) *</label>
+          <select id="originGroup" required onchange="handleGroupChange()" 
+                  class="w-full bg-surface-base border border-surface-border rounded-xl px-3.5 py-2.5 text-white text-xs focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+            <option value="EXTREMA">EXTREMA (MG)</option>
+            <option value="GUARULHOS">GUARULHOS (SP)</option>
+            <option value="MOGI">MOGI DAS CRUZES (SP)</option>
+            <option value="MACEIO">MACEIÓ / ALAGOAS (AL)</option>
+            <option value="OUTROS">OUTROS POLOS</option>
+          </select>
+        </div>
+
+        <!-- Ponto de Origem -->
+        <div>
+          <label class="block font-medium text-slate-300 mb-1.5">Origem Específica (Ponto/CD) *</label>
+          <input type="text" id="origin" placeholder="Ex: Extrema (Ponto 1 / CD Central)" required 
+                 class="w-full bg-surface-base border border-surface-border rounded-xl px-3.5 py-2.5 text-white text-xs focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-none transition"
+                 oninput="autoSuggestRoute()">
+        </div>
+
+        <!-- Ponto de Destino -->
+        <div>
+          <label class="block font-medium text-slate-300 mb-1.5">Destino Específico (Ponto/CD) *</label>
+          <input type="text" id="destination" placeholder="Ex: Guarulhos (Hub 02)" required 
+                 class="w-full bg-surface-base border border-surface-border rounded-xl px-3.5 py-2.5 text-white text-xs focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-none transition"
+                 oninput="autoSuggestRoute()">
+        </div>
+
+        <!-- Distância KM -->
+        <div>
+          <label class="block font-medium text-slate-300 mb-1.5">Quilometragem (KM) *</label>
+          <input type="number" id="distanceKm" min="1" step="0.1" placeholder="Ex: 115" required 
+                 class="w-full bg-surface-base border border-surface-border rounded-xl px-3.5 py-2.5 text-white font-mono text-xs focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-none transition"
+                 oninput="calculateFormPreview()">
+        </div>
+
+        <!-- Tipo de Veículo -->
+        <div>
+          <label class="block font-medium text-slate-300 mb-1.5">Tipo de Veículo *</label>
+          <select id="vehicleType" required onchange="handleVehicleChange()" 
+                  class="w-full bg-surface-base border border-surface-border rounded-xl px-3.5 py-2.5 text-white text-xs focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+            <option value="FIORINO">FIORINO</option>
+            <option value="VUC">VUC</option>
+            <option value="608">608</option>
+            <option value="TOCO">TOCO</option>
+            <option value="TRUCK" selected>TRUCK</option>
+            <option value="CARRETA">CARRETA</option>
+            <option value="BITREM">BITREM</option>
+            <option value="RODOTREM">RODOTREM</option>
+          </select>
+        </div>
+
+        <!-- Quantidade de Eixos -->
+        <div>
+          <label class="block font-medium text-slate-300 mb-1.5">Quantidade de Eixos *</label>
+          <select id="axles" required onchange="calculateFormPreview()" 
+                  class="w-full bg-surface-base border border-surface-border rounded-xl px-3.5 py-2.5 text-white text-xs focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+          </select>
+        </div>
+
+        <!-- Piso Mínimo ANTT (Ref) -->
+        <div>
+          <label class="block font-medium text-slate-400 mb-1.5">Piso Regulatório ANTT (Ref.)</label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-2.5 text-slate-500 font-mono text-xs">R$</span>
+            <input type="number" id="previewCost" step="0.01" readonly 
+                   class="w-full bg-surface-base/50 border border-surface-border rounded-xl pl-9 pr-3.5 py-2.5 text-slate-300 font-mono font-bold text-xs outline-none">
+          </div>
+          <div id="previewCoeffsBadge" class="text-[10px] text-slate-500 font-mono mt-1">CCD: - | CC: R$ -</div>
+        </div>
+
+        <!-- Despesa Praticada / Valor Pago -->
+        <div>
+          <label class="block font-semibold text-rose-400 mb-1.5">Despesa Praticada / Pago (R$) *</label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-2.5 text-rose-400/70 font-mono text-xs">R$</span>
+            <input type="number" id="currentPaid" min="0" step="0.01" placeholder="Ex: 1450.00" required 
+                   class="w-full bg-surface-base border border-rose-500/40 rounded-xl pl-9 pr-3.5 py-2.5 text-rose-300 font-mono font-bold text-xs focus:ring-1 focus:ring-rose-500 outline-none transition"
+                   oninput="calculateFormPreview()">
+          </div>
+          <div id="anttStatusBadge" class="text-[10px] font-semibold mt-1"></div>
+        </div>
+
+        <!-- Receita Praticada / Cobrada -->
+        <div>
+          <label class="block font-semibold text-emerald-400 mb-1.5">Receita Cobrada / Frete (R$) *</label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-2.5 text-emerald-400/70 font-mono text-xs">R$</span>
+            <input type="number" id="currentRevenue" min="0" step="0.01" placeholder="Ex: 1530.00" required 
+                   class="w-full bg-surface-base border border-emerald-500/40 rounded-xl pl-9 pr-3.5 py-2.5 text-emerald-300 font-mono font-bold text-xs focus:ring-1 focus:ring-emerald-500 outline-none transition"
+                   oninput="calculateFormPreview()">
+          </div>
+          <div id="targetRevenueBadge" class="text-[10px] font-mono mt-1 text-slate-500"></div>
+        </div>
+
+        <!-- Card de Simulação em Tempo Real -->
+        <div class="md:col-span-2 lg:col-span-2 bg-gradient-to-br from-surface-base to-slate-900/60 p-3.5 rounded-xl border border-surface-border flex items-center justify-around">
+          <div class="text-center">
+            <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block">Margem Atual</span>
+            <span class="text-sm sm:text-base font-bold font-mono" id="formCurrentMargin">0.00%</span>
+          </div>
+          <div class="h-8 w-[1px] bg-surface-border"></div>
+          <div class="text-center">
+            <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block">Lucro Real</span>
+            <span class="text-sm sm:text-base font-bold font-mono text-emerald-400" id="formCurrentProfit">R$ 0,00</span>
+          </div>
+          <div class="h-8 w-[1px] bg-surface-border"></div>
+          <div class="text-center">
+            <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block">Preço Meta (+5%)</span>
+            <span class="text-sm sm:text-base font-bold font-mono text-sky-400" id="formSuggestedRevenue">R$ 0,00</span>
+          </div>
+        </div>
+
+        <!-- Botões de Ação do Formulário -->
+        <div class="md:col-span-2 lg:col-span-4 flex justify-end gap-2.5 pt-3 border-t border-surface-border/70">
+          <button type="button" id="btnCancelEdit" onclick="cancelEdit()" class="hidden px-4 py-2 rounded-xl bg-surface-border hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+            Cancelar Edição
+          </button>
+          <button type="reset" onclick="resetFormState()" class="px-4 py-2 rounded-xl bg-surface-base hover:bg-surface-border border border-surface-border text-slate-400 hover:text-white text-xs font-semibold transition">
+            Limpar
+          </button>
+          <button type="submit" id="btnSubmit" class="px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition flex items-center gap-2 shadow-lg shadow-sky-600/20 active:scale-95">
+            <i class="fa-solid fa-floppy-disk"></i> <span id="btnSubmitText">Salvar Rota no Sistema</span>
+          </button>
+        </div>
+
+      </form>
+    </section>
+
+    <!-- Tabela de Malha Operacional -->
+    <section class="bg-surface-card/90 backdrop-blur-sm border border-surface-border rounded-2xl shadow-2xl overflow-hidden">
+      
+      <!-- Filtros e Barra de Ações -->
+      <div class="p-5 border-b border-surface-border space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-4">
+          <div>
+            <h3 class="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+              <i class="fa-solid fa-network-wired text-sky-400"></i> Matriz de Rotas & Rentabilidade
+            </h3>
+            <p class="text-xs text-slate-400">Dados consolidados por polo de distribuição e conformidade regulatória</p>
+          </div>
+          
+          <div class="w-full sm:w-72">
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-500 text-xs"></i>
+              <input type="text" id="tableSearch" placeholder="Pesquisar código, rota, veículo..." oninput="renderTable()" 
+                     class="w-full bg-surface-base border border-surface-border rounded-xl pl-9 pr-3.5 py-2 text-xs text-white placeholder-slate-500 focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+            </div>
+          </div>
+        </div>
+
+        <!-- Filtros por Polos (Chips Executivos) -->
+        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-surface-border/60">
+          <span class="text-xs text-slate-400 font-medium mr-1"><i class="fa-solid fa-sliders text-sky-400 text-xs"></i> Filtrar Origem:</span>
+          
+          <button onclick="setGroupFilter('ALL')" id="btnFilter-ALL" 
+                  class="group-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-globe text-[11px]"></i> Todas (<span id="badgeCountALL">0</span>)
+          </button>
+
+          <button onclick="setGroupFilter('EXTREMA')" id="btnFilter-EXTREMA" 
+                  class="group-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-base text-slate-400 hover:text-white hover:bg-surface-card border border-surface-border transition flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-rose-400"></span> Extrema (<span id="badgeCountEXTREMA">0</span>)
+          </button>
+
+          <button onclick="setGroupFilter('GUARULHOS')" id="btnFilter-GUARULHOS" 
+                  class="group-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-base text-slate-400 hover:text-white hover:bg-surface-card border border-surface-border transition flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span> Guarulhos (<span id="badgeCountGUARULHOS">0</span>)
+          </button>
+
+          <button onclick="setGroupFilter('MOGI')" id="btnFilter-MOGI" 
+                  class="group-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-base text-slate-400 hover:text-white hover:bg-surface-card border border-surface-border transition flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-purple-400"></span> Mogi das Cruzes (<span id="badgeCountMOGI">0</span>)
+          </button>
+
+          <button onclick="setGroupFilter('MACEIO')" id="btnFilter-MACEIO" 
+                  class="group-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-base text-slate-400 hover:text-white hover:bg-surface-card border border-surface-border transition flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span> Maceió / AL (<span id="badgeCountMACEIO">0</span>)
+          </button>
+
+          <button onclick="setGroupFilter('OUTROS')" id="btnFilter-OUTROS" 
+                  class="group-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-base text-slate-400 hover:text-white hover:bg-surface-card border border-surface-border transition flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span> Outros (<span id="badgeCountOUTROS">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabela -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs text-slate-300">
+          <thead class="bg-surface-base/80 text-slate-400 uppercase text-[10px] font-bold tracking-wider border-b border-surface-border">
+            <tr>
+              <th class="py-3.5 px-4">Código</th>
+              <th class="py-3.5 px-4">Polo / Rota Operacional</th>
+              <th class="py-3.5 px-4">Veículo</th>
+              <th class="py-3.5 px-4 text-right">KM</th>
+              <th class="py-3.5 px-4 text-right">Piso ANTT</th>
+              <th class="py-3.5 px-4 text-right">Despesa (Pago)</th>
+              <th class="py-3.5 px-4 text-right">Receita (Cobrada)</th>
+              <th class="py-3.5 px-4 text-right">Lucro Real</th>
+              <th class="py-3.5 px-4 text-center">Margem</th>
+              <th class="py-3.5 px-4 text-center">Auditoria ANTT</th>
+              <th class="py-3.5 px-4 text-center">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="routesTableBody" class="divide-y divide-surface-border/60 font-sans">
+            <!-- Gerado Dinamicamente -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL DE HISTÓRICO & AUDITORIA DE REAJUSTES -->
+  <div id="historyModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-surface-card border border-surface-border w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="p-5 border-b border-surface-border flex justify-between items-center bg-surface-base/50">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center">
+            <i class="fa-solid fa-clock-rotate-left text-sm"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-white text-base">Trilha de Auditoria & Histórico de Reajustes</h3>
+            <p class="text-xs text-slate-400">Registro cronológico de todas as alterações manuais e em massa</p>
+          </div>
+        </div>
+        <button onclick="closeHistoryModal()" class="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-surface-border transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-3" id="historyListContainer">
+        <!-- Renderizado dinamicamente via JS -->
+      </div>
+
+      <div class="p-4 border-t border-surface-border bg-surface-base/50 flex justify-between items-center">
+        <span class="text-xs text-slate-500" id="historyTotalRecords">0 eventos registrados</span>
+        <button onclick="closeHistoryModal()" class="px-5 py-2 bg-surface-border hover:bg-slate-700 text-white rounded-xl text-xs font-semibold transition">
+          Fechar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // TABELA OFICIAL ANTT
+    const ANTT_COEFFICIENTS = {
+      2: { ccd: 5.2180,  cc: 588.86 },
+      3: { ccd: 5.2180,  cc: 533.40 },
+      4: { ccd: 5.7822, cc: 588.86 },
+      5: { ccd: 6.6718,   cc: 657.56 },
+      6: { ccd: 7.3547,   cc: 671.93 },
+      7: { ccd: 8.0927,   cc: 831.66 },
+      9: { ccd: 9.2027,   cc: 903.32 }
+    };
+
+    // Mapeamento de Veículos e Eixos
+    const VEHICLE_RULES = {
+      'FIORINO':  { defaultAxles: 2, allowedAxles: [2] },
+      'VUC':      { defaultAxles: 2, allowedAxles: [2] },
+      '608':      { defaultAxles: 2, allowedAxles: [2] },
+      'TOCO':     { defaultAxles: 2, allowedAxles: [2] },
+      'TRUCK':    { defaultAxles: 3, allowedAxles: [3, 4] },
+      'CARRETA':  { defaultAxles: 5, allowedAxles: [4, 5, 6] },
+      'BITREM':   { defaultAxles: 7, allowedAxles: [7] },
+      'RODOTREM': { defaultAxles: 9, allowedAxles: [9] }
+    };
+
+    // Rotas Iniciais
+    let routes = [
+      { id: 1, code: 'EXTGRU', group: 'EXTREMA', origin: 'Extrema (CD 01)', destination: 'Guarulhos (Ponto 1)', km: 115, vehicle: 'CARRETA', axles: 5, paidAmount: 1450.00, revenueAmount: 1530.00 },
+      { id: 2, code: 'EXTG02', group: 'EXTREMA', origin: 'Extrema (CD 02)', destination: 'Guarulhos (Ponto 2)', km: 118, vehicle: 'TRUCK', axles: 3, paidAmount: 1150.00, revenueAmount: 1210.00 },
+      { id: 3, code: 'MOGGRU', group: 'MOGI', origin: 'Mogi das Cruzes (Fab Central)', destination: 'Guarulhos (Hub 01)', km: 58, vehicle: 'TOCO', axles: 2, paidAmount: 920.00, revenueAmount: 980.00 },
+      { id: 4, code: 'GRUMCZ', group: 'GUARULHOS', origin: 'Guarulhos (Hub Central)', destination: 'Maceió (CD Alagoas)', km: 2150, vehicle: 'CARRETA', axles: 6, paidAmount: 16500.00, revenueAmount: 17400.00 },
+      { id: 5, code: 'MCZREC', group: 'MACEIO', origin: 'Maceió (Ponto 1)', destination: 'Recife (Hub PE)', km: 260, vehicle: 'TRUCK', axles: 3, paidAmount: 1900.00, revenueAmount: 2000.00 }
+    ];
+
+    // Log de Histórico e Pilha para Desfazer
+    let adjustmentHistory = [];
+    let previousStateSnapshot = null;
+    let currentActiveFilter = 'ALL';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      handleVehicleChange();
+      recalculateAll();
+    });
+
+    function handleGroupChange() {
+      autoSuggestRoute();
+    }
+
+    function handleVehicleChange() {
+      const type = document.getElementById('vehicleType').value;
+      const axlesSelect = document.getElementById('axles');
+      const rule = VEHICLE_RULES[type];
+      
+      const currentSelected = parseInt(axlesSelect.value);
+      axlesSelect.innerHTML = '';
+      rule.allowedAxles.forEach(axle => {
+        const opt = document.createElement('option');
+        opt.value = axle;
+        opt.textContent = `${axle} Eixos`;
+        if (currentSelected === axle || (!currentSelected && axle === rule.defaultAxles)) {
+          opt.selected = true;
+        }
+        axlesSelect.appendChild(opt);
+      });
+
+      calculateFormPreview();
+    }
+
+    // ==========================================
+    // MÓDULO DE REAJUSTE EM MASSA (BULK ENGINE)
+    // ==========================================
+    function applyBulkAdjustment(targetType) {
+      const isCost = targetType === 'COST';
+      const percentInput = isCost ? document.getElementById('bulkCostPercent') : document.getElementById('bulkRevenuePercent');
+      const scopeSelect = isCost ? document.getElementById('bulkCostScope') : document.getElementById('bulkRevenueScope');
+      
+      const percent = parseFloat(percentInput.value);
+      let scope = scopeSelect.value;
+
+      if (isNaN(percent) || percent === 0) {
+        alert('Por favor, informe um percentual válido (ex: 5 para +5% ou -3 para -3%).');
+        return;
+      }
+
+      if (scope === 'CURRENT_GROUP') {
+        scope = currentActiveFilter === 'ALL' ? 'ALL' : currentActiveFilter;
+      }
+
+      // Snapshot para possibilitar desfazer (Undo)
+      previousStateSnapshot = JSON.parse(JSON.stringify(routes));
+      document.getElementById('undoContainer').classList.remove('hidden');
+
+      const multiplier = 1 + (percent / 100);
+      let affectedCount = 0;
+      const timestamp = new Date().toLocaleString('pt-BR');
+
+      routes.forEach(r => {
+        const matchesScope = (scope === 'ALL') || (r.group === scope);
+        if (matchesScope) {
+          affectedCount++;
+          const oldVal = isCost ? r.paidAmount : r.revenueAmount;
+          const newVal = parseFloat((oldVal * multiplier).toFixed(2));
+
+          if (isCost) {
+            r.paidAmount = newVal;
+          } else {
+            r.revenueAmount = newVal;
+          }
+        }
+      });
+
+      // Grava no log de auditoria
+      const logEntry = {
+        id: Date.now(),
+        timestamp,
+        type: isCost ? 'REAJUSTE_DESPESA' : 'REAJUSTE_RECEITA',
+        typeLabel: isCost ? 'Despesa (Valor Pago)' : 'Receita (Valor Cobrado)',
+        percent: percent > 0 ? `+${percent}%` : `${percent}%`,
+        scope: scope,
+        affectedCount: affectedCount,
+        details: `Aplicado ${percent > 0 ? '+' : ''}${percent}% em ${affectedCount} rota(s) do escopo [${scope}].`
+      };
+
+      adjustmentHistory.unshift(logEntry);
+      document.getElementById('btnHistoryCount').textContent = adjustmentHistory.length;
+
+      // Limpa input
+      percentInput.value = '';
+      recalculateAll();
+      alert(`Sucesso! Reajuste de ${logEntry.percent} aplicado em ${affectedCount} rota(s).`);
+    }
+
+    function undoLastAdjustment() {
+      if (!previousStateSnapshot) {
+        alert('Nenhum estado anterior disponível para restaurar.');
+        return;
+      }
+
+      if (confirm('Deseja realmente desfazer o último reajuste e restaurar os valores anteriores?')) {
+        routes = JSON.parse(JSON.stringify(previousStateSnapshot));
+        previousStateSnapshot = null;
+        document.getElementById('undoContainer').classList.add('hidden');
+
+        adjustmentHistory.unshift({
+          id: Date.now(),
+          timestamp: new Date().toLocaleString('pt-BR'),
+          type: 'ROLLBACK',
+          typeLabel: 'Restauração / Desfazer',
+          percent: '0%',
+          scope: 'GLOBAL',
+          affectedCount: routes.length,
+          details: 'Último reajuste em lote desfeito com sucesso.'
+        });
+
+        document.getElementById('btnHistoryCount').textContent = adjustmentHistory.length;
+        recalculateAll();
+      }
+    }
+
+    // Modal de Histórico
+    function openHistoryModal() {
+      renderHistoryModal();
+      document.getElementById('historyModal').classList.remove('hidden');
+    }
+
+    function closeHistoryModal() {
+      document.getElementById('historyModal').classList.add('hidden');
+    }
+
+    function renderHistoryModal() {
+      const container = document.getElementById('historyListContainer');
+      document.getElementById('historyTotalRecords').textContent = `${adjustmentHistory.length} evento(s) registrado(s)`;
+
+      if (adjustmentHistory.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-slate-500">
+            <i class="fa-solid fa-clock-rotate-left text-3xl mb-2"></i>
+            <p>Nenhuma alteração em massa registrada nesta sessão.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = adjustmentHistory.map(log => {
+        let badgeColor = 'bg-sky-500/10 text-sky-400 border-sky-500/30';
+        let icon = 'fa-solid fa-arrow-trend-up';
+
+        if (log.type === 'REAJUSTE_DESPESA') {
+          badgeColor = 'bg-rose-500/10 text-rose-400 border-rose-500/30';
+          icon = 'fa-solid fa-wallet';
+        } else if (log.type === 'REAJUSTE_RECEITA') {
+          badgeColor = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+          icon = 'fa-solid fa-sack-dollar';
+        } else if (log.type === 'ROLLBACK') {
+          badgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+          icon = 'fa-solid fa-rotate-left';
+        }
+
+        return `
+          <div class="bg-surface-base p-4 rounded-xl border border-surface-border flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-lg ${badgeColor} border flex items-center justify-center text-xs">
+                <i class="${icon}"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-white text-xs">${log.typeLabel}</span>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded font-bold ${badgeColor} border">${log.percent}</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">${log.details}</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <span class="text-[11px] font-mono text-slate-500 block">${log.timestamp}</span>
+              <span class="text-[10px] font-semibold text-slate-400">Escopo: <strong class="text-slate-300 font-mono">${log.scope}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // CÁLCULOS FINANCEIROS E ANTT
+    // ==========================================
+    function calculateFinancials(km, axles, currentPaid, currentRevenue, targetMarginPct) {
+      const coeff = ANTT_COEFFICIENTS[axles] || ANTT_COEFFICIENTS[2];
+      const pisoMinimo = (km * coeff.ccd) + coeff.cc;
+      
+      const baseDespesa = (currentPaid > 0) ? currentPaid : pisoMinimo;
+      const targetRevenue = baseDespesa * (1 + (targetMarginPct / 100));
+      
+      const revenue = (currentRevenue > 0) ? currentRevenue : targetRevenue;
+      const realProfit = revenue - baseDespesa;
+      const realMarginPct = baseDespesa > 0 ? (realProfit / baseDespesa) * 100 : 0;
+      
+      const diffPiso = (currentPaid > 0) ? (currentPaid - pisoMinimo) : 0;
+      const isAboveOrEqual = currentPaid >= pisoMinimo;
+
+      return {
+        ccd: coeff.ccd,
+        cc: coeff.cc,
+        pisoMinimo: parseFloat(pisoMinimo.toFixed(2)),
+        actualCost: parseFloat(baseDespesa.toFixed(2)),
+        actualRevenue: parseFloat(revenue.toFixed(2)),
+        realProfit: parseFloat(realProfit.toFixed(2)),
+        realMarginPct: parseFloat(realMarginPct.toFixed(2)),
+        targetRevenue: parseFloat(targetRevenue.toFixed(2)),
+        diffPiso: parseFloat(diffPiso.toFixed(2)),
+        isAboveOrEqual
+      };
+    }
+
+    function calculateFormPreview() {
+      const km = parseFloat(document.getElementById('distanceKm').value) || 0;
+      const axles = parseInt(document.getElementById('axles').value) || 2;
+      const currentPaid = parseFloat(document.getElementById('currentPaid').value) || 0;
+      const currentRevenue = parseFloat(document.getElementById('currentRevenue').value) || 0;
+      const targetMargin = parseFloat(document.getElementById('globalMargin').value) || 5;
+
+      const coeff = ANTT_COEFFICIENTS[axles] || ANTT_COEFFICIENTS[2];
+      document.getElementById('previewCoeffsBadge').textContent = `CCD: ${coeff.ccd} | CC: R$ ${coeff.cc.toFixed(2)}`;
+
+      const statusBadge = document.getElementById('anttStatusBadge');
+      const targetBadge = document.getElementById('targetRevenueBadge');
+      const marginEl = document.getElementById('formCurrentMargin');
+      const profitEl = document.getElementById('formCurrentProfit');
+      const suggestedEl = document.getElementById('formSuggestedRevenue');
+
+      if (km > 0) {
+        const calc = calculateFinancials(km, axles, currentPaid, currentRevenue, targetMargin);
+        document.getElementById('previewCost').value = calc.pisoMinimo.toFixed(2);
+        
+        marginEl.textContent = `${calc.realMarginPct.toFixed(2)}%`;
+        if (calc.realMarginPct >= targetMargin) {
+          marginEl.className = 'text-sm sm:text-base font-bold font-mono text-emerald-400';
+        } else if (calc.realMarginPct >= 0) {
+          marginEl.className = 'text-sm sm:text-base font-bold font-mono text-amber-400';
+        } else {
+          marginEl.className = 'text-sm sm:text-base font-bold font-mono text-rose-400';
+        }
+
+        profitEl.textContent = formatCurrency(calc.realProfit);
+        profitEl.className = calc.realProfit >= 0 ? 'text-sm sm:text-base font-bold font-mono text-emerald-400' : 'text-sm sm:text-base font-bold font-mono text-rose-400';
+
+        suggestedEl.textContent = formatCurrency(calc.targetRevenue);
+        targetBadge.textContent = `Preço para 5% de margem: ${formatCurrency(calc.targetRevenue)}`;
+
+        if (currentPaid > 0) {
+          if (calc.isAboveOrEqual) {
+            const extra = calc.diffPiso > 0 ? ` (+${formatCurrency(calc.diffPiso)} acima)` : ' (No Piso)';
+            statusBadge.innerHTML = `<span class="text-emerald-400"><i class="fa-solid fa-circle-check"></i> Em conformidade ANTT${extra}</span>`;
+          } else {
+            statusBadge.innerHTML = `<span class="text-rose-400 font-bold"><i class="fa-solid fa-triangle-exclamation"></i> Risco: ${formatCurrency(Math.abs(calc.diffPiso))} ABAIXO do Piso</span>`;
+          }
+        } else {
+          statusBadge.innerHTML = `<span class="text-slate-500">Informe o valor pago para validar.</span>`;
+        }
+      } else {
+        document.getElementById('previewCost').value = '';
+        marginEl.textContent = '0.00%';
+        profitEl.textContent = 'R$ 0,00';
+        suggestedEl.textContent = 'R$ 0,00';
+        targetBadge.textContent = '';
+        statusBadge.innerHTML = '';
+      }
+    }
+
+    function autoSuggestRoute() {
+      const isEditing = !!document.getElementById('editingRouteId').value;
+      const currentCode = document.getElementById('routeCode').value.trim();
+      if (!isEditing && !currentCode) {
+        generateSuggestedCode();
+      }
+    }
+
+    function generateSuggestedCode() {
+      const group = document.getElementById('originGroup').value;
+      const origin = document.getElementById('origin').value.trim().toUpperCase();
+      const dest = document.getElementById('destination').value.trim().toUpperCase();
+      
+      let p1 = '';
+      if (group === 'EXTREMA') p1 = 'EXT';
+      else if (group === 'GUARULHOS') p1 = 'GRU';
+      else if (group === 'MOGI') p1 = 'MOG';
+      else if (group === 'MACEIO') p1 = 'MCZ';
+      else p1 = origin.replace(/[^A-Z]/g, '').substring(0, 3);
+
+      let p2 = dest.replace(/[^A-Z]/g, '').substring(0, 3);
+
+      if (p1.length < 3) p1 = (p1 + 'ROT').substring(0, 3);
+      if (p2.length < 3) p2 = (p2 + 'DST').substring(0, 3);
+
+      let baseCode = (p1 + p2).substring(0, 6);
+      let finalCode = baseCode;
+      let counter = 1;
+      const editingId = parseInt(document.getElementById('editingRouteId').value);
+
+      while (routes.some(r => r.code === finalCode && r.id !== editingId)) {
+        const prefix = baseCode.substring(0, 4);
+        finalCode = prefix + String(counter).padStart(2, '0');
+        counter++;
+      }
+
+      document.getElementById('routeCode').value = finalCode;
+      checkCodeAvailability(finalCode);
+    }
+
+    function checkCodeAvailability(code) {
+      const feedback = document.getElementById('codeFeedback');
+      const submitBtn = document.getElementById('btnSubmit');
+      const editingId = parseInt(document.getElementById('editingRouteId').value);
+
+      if (!code) {
+        feedback.className = 'hidden';
+        return;
+      }
+
+      if (code.length > 6) {
+        feedback.textContent = 'O código deve ter no máximo 6 caracteres.';
+        feedback.className = 'text-[10px] mt-1 text-rose-400 block';
+        submitBtn.disabled = true;
+        return;
+      }
+
+      const exists = routes.some(r => r.code === code && r.id !== editingId);
+      if (exists) {
+        feedback.textContent = `Aviso: Código "${code}" já cadastrado.`;
+        feedback.className = 'text-[10px] mt-1 text-amber-400 font-medium block';
+      } else {
+        feedback.textContent = `Código "${code}" disponível.`;
+        feedback.className = 'text-[10px] mt-1 text-emerald-400 font-medium block';
+      }
+      submitBtn.disabled = false;
+    }
+
+    function handleSaveRoute(event) {
+      event.preventDefault();
+      
+      const editingId = document.getElementById('editingRouteId').value;
+      const code = document.getElementById('routeCode').value.trim().toUpperCase();
+      const group = document.getElementById('originGroup').value;
+      const origin = document.getElementById('origin').value.trim();
+      const destination = document.getElementById('destination').value.trim();
+      const km = parseFloat(document.getElementById('distanceKm').value);
+      const vehicle = document.getElementById('vehicleType').value;
+      const axles = parseInt(document.getElementById('axles').value);
+      const paidAmount = parseFloat(document.getElementById('currentPaid').value) || 0;
+      const revenueAmount = parseFloat(document.getElementById('currentRevenue').value) || 0;
+
+      if (editingId) {
+        const index = routes.findIndex(r => r.id === parseInt(editingId));
+        if (index >= 0) {
+          routes[index] = {
+            ...routes[index],
+            code, group, origin, destination, km, vehicle, axles, paidAmount, revenueAmount
+          };
+          
+          adjustmentHistory.unshift({
+            id: Date.now(),
+            timestamp: new Date().toLocaleString('pt-BR'),
+            type: 'EDICAO_MANUAL',
+            typeLabel: 'Edição de Rota',
+            percent: 'Manual',
+            scope: code,
+            affectedCount: 1,
+            details: `Rota ${code} atualizada manualmente (Pago: ${formatCurrency(paidAmount)} | Receita: ${formatCurrency(revenueAmount)})`
+          });
+          document.getElementById('btnHistoryCount').textContent = adjustmentHistory.length;
+        }
+      } else {
+        const existingIndex = routes.findIndex(r => r.code === code);
+        if (existingIndex >= 0) {
+          if (!confirm(`A rota ${code} já existe. Deseja sobrescrever os dados?`)) {
+            return;
+          }
+          routes[existingIndex] = {
+            ...routes[existingIndex],
+            group, origin, destination, km, vehicle, axles, paidAmount, revenueAmount
+          };
+        } else {
+          routes.unshift({
+            id: Date.now(),
+            code, group, origin, destination, km, vehicle, axles, paidAmount, revenueAmount
+          });
+        }
+      }
+
+      resetFormState();
+      recalculateAll();
+    }
+
+    function editRoute(id) {
+      const route = routes.find(r => r.id === id);
+      if (!route) return;
+
+      document.getElementById('editingRouteId').value = route.id;
+      document.getElementById('routeCode').value = route.code;
+      document.getElementById('originGroup').value = route.group || 'EXTREMA';
+      document.getElementById('origin').value = route.origin;
+      document.getElementById('destination').value = route.destination;
+      document.getElementById('distanceKm').value = route.km;
+      document.getElementById('vehicleType').value = route.vehicle;
+      
+      handleVehicleChange();
+      document.getElementById('axles').value = route.axles;
+      document.getElementById('currentPaid').value = route.paidAmount;
+      document.getElementById('currentRevenue').value = route.revenueAmount || '';
+
+      document.getElementById('formTitle').innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span> Editando Rota: <span class="font-mono text-sky-400">${route.code}</span>`;
+      document.getElementById('btnSubmitText').textContent = 'Atualizar Rota';
+      document.getElementById('btnSubmit').className = 'px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition flex items-center gap-2 shadow-lg shadow-amber-600/20';
+      document.getElementById('btnCancelEdit').classList.remove('hidden');
+
+      document.getElementById('routeForm').scrollIntoView({ behavior: 'smooth' });
+      calculateFormPreview();
+    }
+
+    function cancelEdit() {
+      resetFormState();
+    }
+
+    function resetFormState() {
+      document.getElementById('routeForm').reset();
+      document.getElementById('editingRouteId').value = '';
+      
+      document.getElementById('formTitle').innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-sky-500 animate-pulse"></span> Parametrização & Auditoria de Tarifas`;
+      document.getElementById('btnSubmitText').textContent = 'Salvar Rota no Sistema';
+      document.getElementById('btnSubmit').className = 'px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition flex items-center gap-2 shadow-lg shadow-sky-600/20 active:scale-95';
+      document.getElementById('btnCancelEdit').classList.add('hidden');
+
+      handleVehicleChange();
+      document.getElementById('codeFeedback').className = 'hidden';
+      document.getElementById('previewCost').value = '';
+      document.getElementById('formCurrentMargin').textContent = '0.00%';
+      document.getElementById('formCurrentProfit').textContent = 'R$ 0,00';
+      document.getElementById('formSuggestedRevenue').textContent = 'R$ 0,00';
+      document.getElementById('targetRevenueBadge').textContent = '';
+      document.getElementById('anttStatusBadge').innerHTML = '';
+    }
+
+    function deleteRoute(id) {
+      if (confirm('Deseja remover esta rota da malha?')) {
+        routes = routes.filter(r => r.id !== id);
+        if (document.getElementById('editingRouteId').value == id) {
+          resetFormState();
+        }
+        recalculateAll();
+      }
+    }
+
+    function setGroupFilter(group) {
+      currentActiveFilter = group;
+      
+      document.querySelectorAll('.group-filter-btn').forEach(btn => {
+        btn.className = 'group-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-base text-slate-400 hover:text-white hover:bg-surface-card border border-surface-border transition flex items-center gap-1.5';
+      });
+
+      const activeBtn = document.getElementById(`btnFilter-${group}`);
+      if (activeBtn) {
+        activeBtn.className = 'group-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white transition flex items-center gap-1.5 shadow-sm';
+      }
+
+      renderTable();
+    }
+
+    function recalculateAll() {
+      const margin = parseFloat(document.getElementById('globalMargin').value) || 5;
+      
+      let totalDespesa = 0;
+      let totalPisoAntt = 0;
+      let totalReceita = 0;
+      let totalTarget = 0;
+      let compliantCount = 0;
+
+      const counts = { ALL: routes.length, EXTREMA: 0, GUARULHOS: 0, MOGI: 0, MACEIO: 0, OUTROS: 0 };
+
+      routes.forEach(r => {
+        const calc = calculateFinancials(r.km, r.axles, r.paidAmount, r.revenueAmount, margin);
+        r.ccd = calc.ccd;
+        r.cc = calc.cc;
+        r.pisoMinimo = calc.pisoMinimo;
+        r.cost = calc.actualCost;
+        r.revenue = calc.actualRevenue;
+        r.profit = calc.realProfit;
+        r.realMarginPct = calc.realMarginPct;
+        r.targetRevenue = calc.targetRevenue;
+        r.diffPiso = calc.diffPiso;
+        r.isAboveOrEqual = calc.isAboveOrEqual;
+        r.marginPct = margin;
+
+        totalDespesa += calc.actualCost;
+        totalPisoAntt += calc.pisoMinimo;
+        totalReceita += calc.actualRevenue;
+        totalTarget += calc.targetRevenue;
+        if (calc.isAboveOrEqual) compliantCount++;
+
+        const grp = r.group || 'EXTREMA';
+        if (counts[grp] !== undefined) counts[grp]++;
+        else counts.OUTROS++;
+      });
+
+      document.getElementById('badgeCountALL').textContent = counts.ALL;
+      document.getElementById('badgeCountEXTREMA').textContent = counts.EXTREMA;
+      document.getElementById('badgeCountGUARULHOS').textContent = counts.GUARULHOS;
+      document.getElementById('badgeCountMOGI').textContent = counts.MOGI;
+      document.getElementById('badgeCountMACEIO').textContent = counts.MACEIO;
+      document.getElementById('badgeCountOUTROS').textContent = counts.OUTROS;
+
+      const totalLucro = totalReceita - totalDespesa;
+      const margemReal = totalDespesa > 0 ? (totalLucro / totalDespesa) * 100 : 0;
+
+      document.getElementById('kpiTotalRotas').textContent = routes.length;
+      document.getElementById('kpiComplianceCount').textContent = `${compliantCount} de ${routes.length} em conformidade ANTT`;
+      document.getElementById('kpiDespesa').textContent = formatCurrency(totalDespesa);
+      document.getElementById('kpiPisoRef').textContent = `Piso ANTT Total: ${formatCurrency(totalPisoAntt)}`;
+      document.getElementById('kpiReceita').textContent = formatCurrency(totalReceita);
+      document.getElementById('kpiTargetRevenue').textContent = `Meta 5%: ${formatCurrency(totalTarget)}`;
+      
+      const kpiMargemEl = document.getElementById('kpiMargem');
+      kpiMargemEl.textContent = `${margemReal.toFixed(2)}%`;
+      kpiMargemEl.className = margemReal >= 5 ? 'text-2xl lg:text-3xl font-extrabold font-mono text-emerald-400' : 'text-2xl lg:text-3xl font-extrabold font-mono text-amber-400';
+
+      const kpiLucroEl = document.getElementById('kpiLucro');
+      kpiLucroEl.textContent = `Lucro: ${formatCurrency(totalLucro)}`;
+      kpiLucroEl.className = totalLucro >= 0 ? 'text-xs font-semibold font-mono text-emerald-400' : 'text-xs font-semibold font-mono text-rose-400';
+
+      renderTable();
+      calculateFormPreview();
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('routesTableBody');
+      const search = document.getElementById('tableSearch').value.toLowerCase();
+      
+      const filtered = routes.filter(r => {
+        const matchesGroup = (currentActiveFilter === 'ALL') || (r.group === currentActiveFilter);
+        const matchesSearch = r.code.toLowerCase().includes(search) ||
+                              r.origin.toLowerCase().includes(search) ||
+                              r.destination.toLowerCase().includes(search) ||
+                              r.vehicle.toLowerCase().includes(search);
+        return matchesGroup && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="11" class="text-center py-8 text-slate-500 font-medium">Nenhuma rota encontrada para os filtros selecionados.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        let statusBadge = '';
+        if (r.paidAmount >= r.pisoMinimo) {
+          const extra = r.paidAmount > r.pisoMinimo ? `(+${formatCurrency(r.paidAmount - r.pisoMinimo)})` : 'OK';
+          statusBadge = `<span class="inline-flex items-center gap-1.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-md text-[10px] font-semibold"><i class="fa-solid fa-check text-[9px]"></i> Conforme ${extra}</span>`;
+        } else {
+          statusBadge = `<span class="inline-flex items-center gap-1.5 bg-rose-500/10 text-rose-400 border border-rose-500/30 px-2 py-0.5 rounded-md text-[10px] font-bold"><i class="fa-solid fa-triangle-exclamation text-[9px]"></i> -${formatCurrency(r.pisoMinimo - r.paidAmount)}</span>`;
+        }
+
+        let marginBadgeClass = 'text-amber-400';
+        if (r.realMarginPct >= 5) marginBadgeClass = 'text-emerald-400 font-bold';
+        else if (r.realMarginPct < 0) marginBadgeClass = 'text-rose-400 font-bold';
+
+        let groupBadge = '';
+        if (r.group === 'EXTREMA') groupBadge = '<span class="bg-rose-500/10 text-rose-300 border border-rose-500/20 text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold">EXT</span>';
+        else if (r.group === 'GUARULHOS') groupBadge = '<span class="bg-sky-500/10 text-sky-300 border border-sky-500/20 text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold">GRU</span>';
+        else if (r.group === 'MOGI') groupBadge = '<span class="bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold">MOG</span>';
+        else if (r.group === 'MACEIO') groupBadge = '<span class="bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold">MCZ</span>';
+        else groupBadge = '<span class="bg-slate-800 text-slate-300 border border-slate-700 text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold">OUT</span>';
+
+        return `
+          <tr class="hover:bg-surface-cardHover/70 transition duration-150">
+            <td class="py-3 px-4 font-mono font-bold text-sky-400 text-xs">${r.code}</td>
+            <td class="py-3 px-4 text-slate-200">
+              <div class="flex items-center gap-2">
+                ${groupBadge}
+                <span class="font-medium text-slate-200">${r.origin}</span>
+              </div>
+              <div class="text-[11px] text-slate-400 pl-7 mt-0.5">➔ ${r.destination}</div>
+            </td>
+            <td class="py-3 px-4">
+              <span class="bg-surface-base px-2 py-1 rounded-lg text-[11px] font-mono border border-surface-border text-slate-300">${r.vehicle} <span class="text-slate-500 font-sans">(${r.axles}E)</span></span>
+            </td>
+            <td class="py-3 px-4 text-right font-mono font-medium text-slate-300">${r.km.toLocaleString('pt-BR')} km</td>
+            <td class="py-3 px-4 text-right font-mono text-slate-400">${formatCurrency(r.pisoMinimo)}</td>
+            <td class="py-3 px-4 text-right font-mono text-rose-300 font-bold">${formatCurrency(r.paidAmount)}</td>
+            <td class="py-3 px-4 text-right font-mono text-emerald-300 font-bold">${formatCurrency(r.revenue)}</td>
+            <td class="py-3 px-4 text-right font-mono ${r.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-bold">${formatCurrency(r.profit)}</td>
+            <td class="py-3 px-4 text-center font-mono ${marginBadgeClass}">${r.realMarginPct.toFixed(2)}%</td>
+            <td class="py-3 px-4 text-center">${statusBadge}</td>
+            <td class="py-3 px-4 text-center">
+              <div class="flex items-center justify-center gap-1.5">
+                <button onclick="editRoute(${r.id})" class="text-slate-400 hover:text-amber-400 p-1.5 rounded-lg hover:bg-surface-base transition" title="Editar rota">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                </button>
+                <button onclick="deleteRoute(${r.id})" class="text-slate-400 hover:text-rose-400 p-1.5 rounded-lg hover:bg-surface-base transition" title="Excluir rota">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function formatCurrency(val) {
+      return (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    // Exportação Excel Completa com 2 Abas (Matriz + Histórico)
+    function exportToExcel() {
+      if (routes.length === 0) {
+        alert('Não há rotas para exportar.');
+        return;
+      }
+
+      // Aba 1: Matriz Atual de Rotas
+      const excelData = routes.map(r => ({
+        'Código Rota': r.code,
+        'Polo Operacional': r.group || 'EXTREMA',
+        'Origem': r.origin,
+        'Destino': r.destination,
+        'Tipo de Veículo': r.vehicle,
+        'Eixos': r.axles,
+        'Distância (KM)': r.km,
+        'CCD (ANTT)': r.ccd,
+        'CC (ANTT)': r.cc,
+        'Piso Mínimo ANTT (Ref.)': r.pisoMinimo,
+        'Despesa Praticada (Pago)': r.cost,
+        'Receita Cobrada (TMS)': r.revenue,
+        'Lucro Real (R$)': r.profit,
+        'Margem Real (%)': `${r.realMarginPct}%`,
+        'Receita Alvo (5%)': r.targetRevenue,
+        'Status ANTT': r.paidAmount >= r.pisoMinimo ? 'Conforme / Acima' : 'Abaixo do Piso (Risco)',
+        'Diferença vs Piso ANTT': parseFloat((r.paidAmount - r.pisoMinimo).toFixed(2))
+      }));
+
+      const wsRoutes = XLSX.utils.json_to_sheet(excelData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, wsRoutes, 'Matriz Rotas & Tarifas');
+
+      // Auto-largura da Aba 1
+      wsRoutes['!cols'] = [
+        { wch: 14 }, { wch: 20 }, { wch: 25 }, { wch: 25 },
+        { wch: 18 }, { wch: 10 }, { wch: 15 }, { wch: 12 },
+        { wch: 12 }, { wch: 22 }, { wch: 22 }, { wch: 22 },
+        { wch: 18 }, { wch: 16 }, { wch: 20 }, { wch: 24 },
+        { wch: 22 }
+      ];
+
+      // Aba 2: Histórico de Auditoria & Reajustes
+      const historyData = adjustmentHistory.map(h => ({
+        'Data / Hora': h.timestamp,
+        'Tipo de Alteração': h.typeLabel,
+        'Percentual Aplicado': h.percent,
+        'Escopo / Polo': h.scope,
+        'Rotas Afetadas': h.affectedCount,
+        'Detalhes': h.details
+      }));
+
+      const wsHistory = XLSX.utils.json_to_sheet(historyData.length > 0 ? historyData : [{ 'Status': 'Nenhum reajuste em massa registrado nesta sessão.' }]);
+      XLSX.utils.book_append_sheet(wb, wsHistory, 'Histórico de Reajustes');
+
+      wsHistory['!cols'] = [
+        { wch: 22 }, { wch: 25 }, { wch: 20 }, { wch: 18 }, { wch: 16 }, { wch: 45 }
+      ];
+
+      const dateStr = new Date().toISOString().split('T')[0];
+      XLSX.writeFile(wb, `TMS_Executive_Rotas_Historico_${dateStr}.xlsx`);
+    }
+  </script>
+</body>
+</html>
