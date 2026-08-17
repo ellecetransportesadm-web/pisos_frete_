@@ -78,14 +78,17 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
-              TMS Route Master <span class="text-[10px] px-2 py-0.5 rounded-md font-mono font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20">v3.0 ENTERPRISE</span>
+              TMS Route Master <span class="text-[10px] px-2 py-0.5 rounded-md font-mono font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20">v3.1 PERSISTENTE</span>
             </h1>
           </div>
-          <p class="text-xs text-slate-400">Inteligência Tarifária ANTT | Reajuste em Massa & Auditoria Histórica</p>
+          <p class="text-xs text-slate-400">Inteligência Tarifária ANTT | Reajuste em Massa & Armazenamento Local</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2.5">
+        <button onclick="resetToInitialDefaults()" title="Restaurar dados de exemplo iniciais" class="inline-flex items-center gap-1.5 bg-surface-card hover:bg-rose-500/10 hover:text-rose-400 hover:border-rose-500/30 text-slate-400 border border-surface-border text-xs font-semibold px-3 py-2.5 rounded-xl transition active:scale-95">
+          <i class="fa-solid fa-arrows-rotate text-[11px]"></i> Resetar
+        </button>
         <button onclick="openHistoryModal()" class="inline-flex items-center gap-2 bg-surface-card hover:bg-surface-border text-slate-300 hover:text-white border border-surface-border text-xs font-semibold px-3.5 py-2.5 rounded-xl transition active:scale-95">
           <i class="fa-solid fa-clock-rotate-left text-amber-400"></i> Histórico (<span id="btnHistoryCount">0</span>)
         </button>
@@ -165,7 +168,7 @@
 
     </section>
 
-    <!-- NOVO MÓDULO: Reajuste Percentual em Massa (Bulk Pricing Engine) -->
+    <!-- MÓDULO: Reajuste Percentual em Massa (Bulk Pricing Engine) -->
     <section class="bg-gradient-to-r from-surface-card via-slate-900 to-surface-card border border-surface-border rounded-2xl p-5 shadow-xl relative overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-surface-border/70">
         <div>
@@ -273,7 +276,7 @@
           <span class="text-slate-400 font-medium">Margem Meta Global:</span>
           <input type="number" id="globalMargin" value="5" step="0.1" 
                  class="w-14 bg-surface-card border border-surface-borderLight rounded-lg px-2 py-0.5 text-center text-white font-mono font-bold focus:outline-none focus:border-sky-500" 
-                 onchange="recalculateAll()">
+                 onchange="saveToStorage(); recalculateAll();">
           <span class="text-slate-400 font-mono">%</span>
         </div>
       </div>
@@ -436,7 +439,7 @@
             <h3 class="font-bold text-white text-sm sm:text-base flex items-center gap-2">
               <i class="fa-solid fa-network-wired text-sky-400"></i> Matriz de Rotas & Rentabilidade
             </h3>
-            <p class="text-xs text-slate-400">Dados consolidados por polo de distribuição e conformidade regulatória</p>
+            <p class="text-xs text-slate-400">Dados salvos localmente e consolidados por polo de distribuição</p>
           </div>
           
           <div class="w-full sm:w-72">
@@ -521,7 +524,7 @@
           </div>
           <div>
             <h3 class="font-bold text-white text-base">Trilha de Auditoria & Histórico de Reajustes</h3>
-            <p class="text-xs text-slate-400">Registro cronológico de todas as alterações manuais e em massa</p>
+            <p class="text-xs text-slate-400">Registro cronológico permanente salvo no navegador</p>
           </div>
         </div>
         <button onclick="closeHistoryModal()" class="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-surface-border transition">
@@ -545,13 +548,13 @@
   <script>
     // TABELA OFICIAL ANTT
     const ANTT_COEFFICIENTS = {
-      2: { ccd: 5.2180,  cc: 588.86 },
-      3: { ccd: 5.2180,  cc: 533.40 },
+      2: { ccd: 5.218,  cc: 588.86 },
+      3: { ccd: 5.218,  cc: 533.40 },
       4: { ccd: 5.7822, cc: 588.86 },
-      5: { ccd: 6.6718,   cc: 657.56 },
-      6: { ccd: 7.3547,   cc: 671.93 },
-      7: { ccd: 8.0927,   cc: 831.66 },
-      9: { ccd: 9.2027,   cc: 903.32 }
+      5: { ccd: 6.67,   cc: 657.56 },
+      6: { ccd: 7.35,   cc: 671.93 },
+      7: { ccd: 8.09,   cc: 831.66 },
+      9: { ccd: 9.20,   cc: 903.32 }
     };
 
     // Mapeamento de Veículos e Eixos
@@ -566,8 +569,8 @@
       'RODOTREM': { defaultAxles: 9, allowedAxles: [9] }
     };
 
-    // Rotas Iniciais
-    let routes = [
+    // Dados Iniciais de Demonstração (Fallback)
+    const SEED_ROUTES = [
       { id: 1, code: 'EXTGRU', group: 'EXTREMA', origin: 'Extrema (CD 01)', destination: 'Guarulhos (Ponto 1)', km: 115, vehicle: 'CARRETA', axles: 5, paidAmount: 1450.00, revenueAmount: 1530.00 },
       { id: 2, code: 'EXTG02', group: 'EXTREMA', origin: 'Extrema (CD 02)', destination: 'Guarulhos (Ponto 2)', km: 118, vehicle: 'TRUCK', axles: 3, paidAmount: 1150.00, revenueAmount: 1210.00 },
       { id: 3, code: 'MOGGRU', group: 'MOGI', origin: 'Mogi das Cruzes (Fab Central)', destination: 'Guarulhos (Hub 01)', km: 58, vehicle: 'TOCO', axles: 2, paidAmount: 920.00, revenueAmount: 980.00 },
@@ -575,14 +578,79 @@
       { id: 5, code: 'MCZREC', group: 'MACEIO', origin: 'Maceió (Ponto 1)', destination: 'Recife (Hub PE)', km: 260, vehicle: 'TRUCK', axles: 3, paidAmount: 1900.00, revenueAmount: 2000.00 }
     ];
 
-    // Log de Histórico e Pilha para Desfazer
+    const STORAGE_KEY_ROUTES = 'TMS_MASTER_ROUTES_PERSIST';
+    const STORAGE_KEY_HISTORY = 'TMS_MASTER_HISTORY_PERSIST';
+    const STORAGE_KEY_MARGIN = 'TMS_MASTER_MARGIN_PERSIST';
+
+    let routes = [];
     let adjustmentHistory = [];
     let previousStateSnapshot = null;
     let currentActiveFilter = 'ALL';
 
+    // ==========================================
+    // PERSISTÊNCIA AUTOMÁTICA (LOCALSTORAGE)
+    // ==========================================
+    function loadFromStorage() {
+      try {
+        const savedRoutes = localStorage.getItem(STORAGE_KEY_ROUTES);
+        if (savedRoutes) {
+          routes = JSON.parse(savedRoutes);
+        } else {
+          routes = JSON.parse(JSON.stringify(SEED_ROUTES));
+          saveToStorage();
+        }
+
+        const savedHistory = localStorage.getItem(STORAGE_KEY_HISTORY);
+        if (savedHistory) {
+          adjustmentHistory = JSON.parse(savedHistory);
+        }
+
+        const savedMargin = localStorage.getItem(STORAGE_KEY_MARGIN);
+        if (savedMargin) {
+          document.getElementById('globalMargin').value = savedMargin;
+        }
+      } catch (e) {
+        console.error('Erro ao ler localStorage:', e);
+        routes = JSON.parse(JSON.stringify(SEED_ROUTES));
+      }
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_ROUTES, JSON.stringify(routes));
+        localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(adjustmentHistory));
+        const marginVal = document.getElementById('globalMargin').value;
+        localStorage.setItem(STORAGE_KEY_MARGIN, marginVal);
+      } catch (e) {
+        console.error('Erro ao salvar no localStorage:', e);
+      }
+    }
+
+    function resetToInitialDefaults() {
+      if (confirm('Atenção: Deseja restaurar a lista inicial padrão? Todas as alterações personalizadas serão redefinidas.')) {
+        routes = JSON.parse(JSON.stringify(SEED_ROUTES));
+        adjustmentHistory = [{
+          id: Date.now(),
+          timestamp: new Date().toLocaleString('pt-BR'),
+          type: 'RESET_FACTORY',
+          typeLabel: 'Restauração de Fábrica',
+          percent: 'Reset',
+          scope: 'GLOBAL',
+          affectedCount: routes.length,
+          details: 'Malha restaurada para as rotas iniciais de fábrica.'
+        }];
+        previousStateSnapshot = null;
+        document.getElementById('undoContainer').classList.add('hidden');
+        saveToStorage();
+        recalculateAll();
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+      loadFromStorage();
       handleVehicleChange();
       recalculateAll();
+      document.getElementById('btnHistoryCount').textContent = adjustmentHistory.length;
     });
 
     function handleGroupChange() {
@@ -610,7 +678,7 @@
     }
 
     // ==========================================
-    // MÓDULO DE REAJUSTE EM MASSA (BULK ENGINE)
+    // REAJUSTE EM MASSA (BULK ENGINE)
     // ==========================================
     function applyBulkAdjustment(targetType) {
       const isCost = targetType === 'COST';
@@ -667,8 +735,8 @@
       adjustmentHistory.unshift(logEntry);
       document.getElementById('btnHistoryCount').textContent = adjustmentHistory.length;
 
-      // Limpa input
       percentInput.value = '';
+      saveToStorage();
       recalculateAll();
       alert(`Sucesso! Reajuste de ${logEntry.percent} aplicado em ${affectedCount} rota(s).`);
     }
@@ -696,6 +764,7 @@
         });
 
         document.getElementById('btnHistoryCount').textContent = adjustmentHistory.length;
+        saveToStorage();
         recalculateAll();
       }
     }
@@ -718,7 +787,7 @@
         container.innerHTML = `
           <div class="text-center py-12 text-slate-500">
             <i class="fa-solid fa-clock-rotate-left text-3xl mb-2"></i>
-            <p>Nenhuma alteração em massa registrada nesta sessão.</p>
+            <p>Nenhuma alteração registrada até o momento.</p>
           </div>
         `;
         return;
@@ -734,7 +803,7 @@
         } else if (log.type === 'REAJUSTE_RECEITA') {
           badgeColor = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
           icon = 'fa-solid fa-sack-dollar';
-        } else if (log.type === 'ROLLBACK') {
+        } else if (log.type === 'ROLLBACK' || log.type === 'RESET_FACTORY') {
           badgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
           icon = 'fa-solid fa-rotate-left';
         }
@@ -968,6 +1037,7 @@
         }
       }
 
+      saveToStorage();
       resetFormState();
       recalculateAll();
     }
@@ -1027,6 +1097,7 @@
         if (document.getElementById('editingRouteId').value == id) {
           resetFormState();
         }
+        saveToStorage();
         recalculateAll();
       }
     }
